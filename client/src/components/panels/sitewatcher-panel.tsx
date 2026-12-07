@@ -1,4 +1,4 @@
-import { useSiteWatcherSummary } from "@/hooks/use-service-data";
+import { useSiteWatcherSummary, useServiceConfigs } from "@/hooks/use-service-data";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -6,11 +6,13 @@ import { Globe, ExternalLink, CircleHelp } from "lucide-react";
 
 export function SiteWatcherPanel() {
   const { data, isLoading, isError } = useSiteWatcherSummary();
+  const { data: configs } = useServiceConfigs();
 
   const availability = data?.availability ?? null;
   const sampleCount = data?.sampleCount ?? null;
-  const link = data?.link;
-  const unknown = availability === null;
+  const configLink = configs?.find((c: any) => c.serviceType === "sitewatcher" && c.enabled)?.url;
+  const link = data?.link ?? configLink;
+  const unknown = availability === null || !sampleCount;
 
   return (
     <section data-testid="section-sitewatcher">
@@ -19,7 +21,7 @@ export function SiteWatcherPanel() {
         <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
           SiteWatcher
         </h2>
-        {!isLoading && !unknown && (
+        {!isLoading && !isError && !unknown && (
           <Badge variant="secondary" className="text-xs gap-1 ml-auto" data-testid="badge-availability">
             {availability.toFixed(1)}%
           </Badge>

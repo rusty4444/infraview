@@ -6,7 +6,7 @@ import { insertServiceConfigSchema } from "@shared/schema";
 // UniFi controllers use self-signed certs
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 
-let sitewatcherCache: { at: number; data: any } | null = null;
+let sitewatcherCache: { at: number; url: string; data: any } | null = null;
 const SITE_WATCHER_CACHE_MS = 60_000;
 
 export async function registerRoutes(
@@ -31,6 +31,7 @@ export async function registerRoutes(
       return res.status(400).json({ error: parsed.error.flatten() });
     }
     const config = storage.createServiceConfig(parsed.data);
+    if (parsed.data.serviceType === "sitewatcher") sitewatcherCache = null;
     res.json(config);
   });
 
@@ -39,12 +40,15 @@ export async function registerRoutes(
     const existing = storage.getServiceConfig(id);
     if (!existing) return res.status(404).json({ error: "Not found" });
     const updated = storage.updateServiceConfig(id, req.body);
+    if (updated?.serviceType === "sitewatcher") sitewatcherCache = null;
     res.json(updated);
   });
 
   app.delete("/api/configs/:id", (req, res) => {
     const id = parseInt(req.params.id);
+    const existing = storage.getServiceConfig(id);
     storage.deleteServiceConfig(id);
+    if (existing?.serviceType === "sitewatcher") sitewatcherCache = null;
     res.json({ success: true });
   });
 
@@ -279,10 +283,15 @@ export async function registerRoutes(
     try {
       const config = storage.getServiceConfigByType("sitewatcher");
       if (!config || !config.enabled) return res.status(404).json({ error: "SiteWatcher not configured" });
-      if (sitewatcherCache && Date.now() - sitewatcherCache.at < SITE_WATCHER_CACHE_MS) {
+      const normalizedUrl = config.url.replace(/\/$/, "");
+      if (
+        sitewatcherCache &&
+        sitewatcherCache.url === normalizedUrl &&
+        Date.now() - sitewatcherCache.at < SITE_WATCHER_CACHE_MS
+      ) {
         return res.json(sitewatcherCache.data);
       }
-      const url = `${config.url.replace(/\/$/, "")}/data?days=1`;
+      const url = `${normalizedUrl}/data?days=1`;
       const resp = await fetch(url, { signal: AbortSignal.timeout(5000) });
       if (!resp.ok) throw new Error(`SiteWatcher responded ${resp.status}`);
       const data = await resp.json();
@@ -297,7 +306,7 @@ export async function registerRoutes(
         link: config.url,
         fetchedAt: Date.now(),
       };
-      sitewatcherCache = { at: Date.now(), data: payload };
+      sitewatcherCache = { at: Date.now(), url: normalizedUrl, data: payload };
       res.json(payload);
     } catch (e: any) {
       res.status(502).json({ error: e.message });
