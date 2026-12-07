@@ -106,6 +106,16 @@ export function useUnifiClients() {
   });
 }
 
+// ─── SiteWatcher Hooks ───────────────────────────
+
+export function useSiteWatcherSummary() {
+  return useQuery<{ availability: number | null; sampleCount: number | null; link: string; fetchedAt: number }>({
+    queryKey: ["/api/sitewatcher/summary"],
+    refetchInterval: 60000,
+    retry: 1,
+  });
+}
+
 // ─── Service Configs ─────────────────────────────
 
 export function useServiceConfigs() {

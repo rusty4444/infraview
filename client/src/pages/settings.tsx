@@ -32,7 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-type ServiceType = "netdata" | "uptimekuma" | "backrest" | "unifi";
+type ServiceType = "netdata" | "uptimekuma" | "backrest" | "unifi" | "sitewatcher";
 
 const SERVICE_INFO: Record<ServiceType, { icon: any; label: string; placeholder: string; description: string }> = {
   netdata: {
@@ -58,6 +58,12 @@ const SERVICE_INFO: Record<ServiceType, { icon: any; label: string; placeholder:
     label: "UniFi",
     placeholder: "https://192.168.1.1",
     description: "UniFi Network controller. Uses the local API with an API key.",
+  },
+  sitewatcher: {
+    icon: Globe,
+    label: "SiteWatcher",
+    placeholder: "https://monitoring.kurkov.dev/demo",
+    description: "Optional website availability summary — shows daily success percentage and sample count. Read-only, no credentials needed for a public page.",
   },
 };
 
@@ -211,6 +217,7 @@ export default function Settings() {
                     <SelectItem value="uptimekuma">Uptime Kuma</SelectItem>
                     <SelectItem value="backrest">Backrest</SelectItem>
                     <SelectItem value="unifi">UniFi</SelectItem>
+                    <SelectItem value="sitewatcher">SiteWatcher</SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground mt-1.5">{SERVICE_INFO[newType].description}</p>

@@ -2,6 +2,7 @@ import { useTheme } from "@/lib/theme";
 import { useServiceConfigs } from "@/hooks/use-service-data";
 import { NetdataPanel } from "@/components/panels/netdata-panel";
 import { UptimeKumaPanel } from "@/components/panels/uptimekuma-panel";
+import { SiteWatcherPanel } from "@/components/panels/sitewatcher-panel";
 import { BackrestPanel } from "@/components/panels/backrest-panel";
 import { UnifiPanel } from "@/components/panels/unifi-panel";
 import { Sun, Moon, Settings, Activity } from "lucide-react";
@@ -15,8 +16,9 @@ export default function Dashboard() {
   const hasNetdata = configs?.some((c: any) => c.serviceType === "netdata" && c.enabled);
   const hasUptimeKuma = configs?.some((c: any) => c.serviceType === "uptimekuma" && c.enabled);
   const hasBackrest = configs?.some((c: any) => c.serviceType === "backrest" && c.enabled);
+  const hasSiteWatcher = configs?.some((c: any) => c.serviceType === "sitewatcher" && c.enabled);
   const hasUnifi = configs?.some((c: any) => c.serviceType === "unifi" && c.enabled);
-  const hasAny = hasNetdata || hasUptimeKuma || hasBackrest || hasUnifi;
+  const hasAny = hasNetdata || hasUptimeKuma || hasBackrest || hasUnifi || hasSiteWatcher;
 
   return (
     <div className="min-h-screen bg-background">
@@ -53,6 +55,7 @@ export default function Dashboard() {
             {hasUptimeKuma && <UptimeKumaPanel />}
             {hasUnifi && <UnifiPanel />}
             {hasBackrest && <BackrestPanel />}
+            {hasSiteWatcher && <SiteWatcherPanel />}
           </div>
         )}
       </main>
