@@ -84,6 +84,12 @@ Navigate to Settings (gear icon) and add services manually.
 - Connects via the [gRPC-Web/Connect protocol](https://github.com/garethgeorge/backrest) (`/v1/GetConfig`, `/v1/GetOperations`)
 - Uses basic auth with your Backrest credentials
 
+## Security
+
+InfraView has no login of its own. Anyone who can reach its port can view your dashboards and change the service settings, so keep it on a trusted network or put it behind a reverse proxy that asks for a password. Don't publish its port to the internet.
+
+Saved passwords and API keys are never sent back to the browser. If a service's URL is changed, its saved password and API key are cleared unless new ones are entered at the same time, so they can't be sent to a server they weren't entered for. Certificate checks are skipped only for UniFi, whose consoles usually use a self-signed certificate.
+
 ## Docker Networking
 
 If your monitored services run on the Docker host (common for NAS setups):
