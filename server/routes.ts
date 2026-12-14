@@ -2,9 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertServiceConfigSchema } from "@shared/schema";
-
-// UniFi controllers use self-signed certs
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+import { fetchUnifiJson, prepareConfigUpdate, redactConfig } from "./config-safety";
 
 let sitewatcherCache: { at: number; url: string; data: any } | null = null;
 const SITE_WATCHER_CACHE_MS = 60_000;
@@ -17,12 +15,7 @@ export async function registerRoutes(
   // ─── Service Configs CRUD ───────────────────────
   app.get("/api/configs", (_req, res) => {
     const configs = storage.getServiceConfigs();
-    const safe = configs.map(c => ({
-      ...c,
-      apiKey: c.apiKey ? "••••••" : null,
-      password: c.password ? "••••••" : null,
-    }));
-    res.json(safe);
+    res.json(configs.map(redactConfig));
   });
 
   app.post("/api/configs", (req, res) => {
@@ -32,16 +25,20 @@ export async function registerRoutes(
     }
     const config = storage.createServiceConfig(parsed.data);
     if (parsed.data.serviceType === "sitewatcher") sitewatcherCache = null;
-    res.json(config);
+    res.json(redactConfig(config));
   });
 
   app.put("/api/configs/:id", (req, res) => {
     const id = parseInt(req.params.id);
     const existing = storage.getServiceConfig(id);
     if (!existing) return res.status(404).json({ error: "Not found" });
-    const updated = storage.updateServiceConfig(id, req.body);
-    if (updated?.serviceType === "sitewatcher") sitewatcherCache = null;
-    res.json(updated);
+    const prepared = prepareConfigUpdate(existing, req.body);
+    if (!prepared.ok) return res.status(400).json({ error: prepared.error });
+    const updated = storage.updateServiceConfig(id, prepared.update);
+    if (updated?.serviceType === "sitewatcher" || existing.serviceType === "sitewatcher") {
+      sitewatcherCache = null;
+    }
+    res.json(updated ? redactConfig(updated) : updated);
   });
 
   app.delete("/api/configs/:id", (req, res) => {
@@ -224,12 +221,7 @@ export async function registerRoutes(
       const config = storage.getServiceConfigByType("unifi");
       if (!config || !config.enabled) return res.status(404).json({ error: "UniFi not configured" });
       const headers: Record<string, string> = { "X-API-KEY": config.apiKey || "" };
-      const resp = await fetch(`https://${new URL(config.url).host}/proxy/network/api/s/default/stat/health`, {
-        headers,
-        // UniFi uses self-signed certs
-        ...(typeof process !== 'undefined' ? {} : {}),
-      });
-      const data = await resp.json();
+      const data = await fetchUnifiJson(`https://${new URL(config.url).host}/proxy/network/api/s/default/stat/health`, headers);
       res.json(data);
     } catch (e: any) {
       res.status(502).json({ error: e.message });
@@ -242,8 +234,7 @@ export async function registerRoutes(
       if (!config || !config.enabled) return res.status(404).json({ error: "UniFi not configured" });
       const baseUrl = config.url.replace(/\/$/, "");
       const headers: Record<string, string> = { "X-API-KEY": config.apiKey || "" };
-      const resp = await fetch(`${baseUrl}/proxy/network/api/s/default/stat/device`, { headers });
-      const data = await resp.json();
+      const data = await fetchUnifiJson(`${baseUrl}/proxy/network/api/s/default/stat/device`, headers);
       res.json(data);
     } catch (e: any) {
       res.status(502).json({ error: e.message });
@@ -256,8 +247,7 @@ export async function registerRoutes(
       if (!config || !config.enabled) return res.status(404).json({ error: "UniFi not configured" });
       const baseUrl = config.url.replace(/\/$/, "");
       const headers: Record<string, string> = { "X-API-KEY": config.apiKey || "" };
-      const resp = await fetch(`${baseUrl}/proxy/network/api/s/default/stat/sta`, { headers });
-      const data = await resp.json();
+      const data = await fetchUnifiJson(`${baseUrl}/proxy/network/api/s/default/stat/sta`, headers);
       res.json(data);
     } catch (e: any) {
       res.status(502).json({ error: e.message });
@@ -270,8 +260,7 @@ export async function registerRoutes(
       if (!config || !config.enabled) return res.status(404).json({ error: "UniFi not configured" });
       const baseUrl = config.url.replace(/\/$/, "");
       const headers: Record<string, string> = { "X-API-KEY": config.apiKey || "" };
-      const resp = await fetch(`${baseUrl}/proxy/network/api/s/default/stat/sysinfo`, { headers });
-      const data = await resp.json();
+      const data = await fetchUnifiJson(`${baseUrl}/proxy/network/api/s/default/stat/sysinfo`, headers);
       res.json(data);
     } catch (e: any) {
       res.status(502).json({ error: e.message });
